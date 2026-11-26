@@ -19,3 +19,4 @@ backend/data/*.xlsx
 load_dump.py
 backend/local_data.sql
 backend/load_dump.py
+.idea/

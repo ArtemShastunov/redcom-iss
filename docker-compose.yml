@@ -39,7 +39,18 @@ services:
   frontend:
     build:
       context: ./frontend
+    read_only: true
+    tmpfs:
+    # Временные директории в оперативной памяти для работы Nginx
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
     restart: unless-stopped
+
     depends_on:
       - backend
     ports:
