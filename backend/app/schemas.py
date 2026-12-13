@@ -1,15 +1,19 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, computed_field
+from pydantic import BaseModel, ConfigDict, Field, computed_field, field_validator
 
 from .models import UserRole
+from .sanitize import sanitize_rich_text
 
 
 Score = Literal[-1, 0, 1]
 
+_RICH_TEXT_FIELDS = ("question", "what_was", "how_should_be", "impact", "comment")
+
 
 # ---------- operators ----------
+
 
 class OperatorIn(BaseModel):
     full_name: str = Field(min_length=1, max_length=200)
@@ -48,6 +52,7 @@ class OperatorAccountOut(BaseModel):
 
 # ---------- periods ----------
 
+
 class PeriodIn(BaseModel):
     year: int = Field(ge=2024, le=2100)
     month: int = Field(ge=1, le=12)
@@ -63,6 +68,7 @@ class PeriodOut(BaseModel):
 
 
 # ---------- users ----------
+
 
 class UserShort(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -109,6 +115,7 @@ class ChangeCredentialsIn(BaseModel):
 
 # ---------- evaluations ----------
 
+
 class EvaluationIn(BaseModel):
     period_id: int
     operator_id: int
@@ -125,6 +132,11 @@ class EvaluationIn(BaseModel):
     impact: str | None = None
     comment: str | None = None
 
+    @field_validator(*_RICH_TEXT_FIELDS)
+    @classmethod
+    def _sanitize(cls, v: str | None) -> str | None:
+        return sanitize_rich_text(v)
+
 
 class EvaluationPatch(BaseModel):
     call_date: datetime | None = None
@@ -139,6 +151,11 @@ class EvaluationPatch(BaseModel):
     impact: str | None = None
     comment: str | None = None
     supervisor_id: int | None = None
+
+    @field_validator(*_RICH_TEXT_FIELDS)
+    @classmethod
+    def _sanitize(cls, v: str | None) -> str | None:
+        return sanitize_rich_text(v)
 
 
 class EvaluationOut(BaseModel):
@@ -163,6 +180,7 @@ class EvaluationOut(BaseModel):
 
 
 # ---------- operator_periods ----------
+
 
 class OperatorPeriodIn(BaseModel):
     calls_incoming: int = Field(default=0, ge=0)
@@ -207,6 +225,7 @@ class OperatorPeriodOut(BaseModel):
 
 # ---------- supervisor_periods ----------
 
+
 class SupervisorPeriodIn(BaseModel):
     norm_score: Score | None = None
 
@@ -219,6 +238,7 @@ class SupervisorPeriodOut(BaseModel):
 
 
 # ---------- debtor ----------
+
 
 class DebtorPeriodOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
