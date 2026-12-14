@@ -42,9 +42,9 @@ services:
     read_only: true
     tmpfs:
     # Временные директории в оперативной памяти для работы Nginx
-      - /var/cache/nginx
-      - /var/run
-      - /tmp
+      - /var/cache/nginx:uid=101,gid=101,mode=0755
+      - /var/run:uid=101,gid=101,mode=0755
+      - /tmp:uid=101,gid=101,mode=0755
     security_opt:
       - no-new-privileges:true
     cap_drop:
