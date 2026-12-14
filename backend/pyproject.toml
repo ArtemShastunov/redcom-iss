@@ -13,6 +13,7 @@ dependencies = [
     "itsdangerous>=2.2",
     "openpyxl>=3.1",
     "python-multipart>=0.0.12",
+    "nh3>=0.2.17",
 ]
 
 [project.optional-dependencies]

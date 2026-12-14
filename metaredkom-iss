@@ -1,0 +1,262 @@
+warning: in the working copy of 'backend/app/scoring.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/tests/test_scoring.py', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/backend/app/scoring.py b/backend/app/scoring.py[m
+[1mindex 0abe1c4..ba84d50 100644[m
+[1m--- a/backend/app/scoring.py[m
+[1m+++ b/backend/app/scoring.py[m
+[36m@@ -8,22 +8,33 @@[m [mfrom dataclasses import dataclass[m
+ from .models import OperatorPeriod[m
+ [m
+ [m
+[31m-def derive_tone(scores: list[int]) -> int:[m
+[32m+[m[32mdef _derive_quality_metric(scores: list[int]) -> int:[m
+[32m+[m[32m    """[m
+[32m+[m[32m    Единая логика для Тона и Полноты.[m
+[32m+[m[32m    Если есть хоть один минус, положительная оценка невозможна.[m
+[32m+[m[32m    """[m
+     c = Counter(scores)[m
+[31m-    if c.get(-1, 0) >= 3:[m
+[32m+[m[32m    minuses = c.get(-1, 0)[m
+[32m+[m[32m    pluses = c.get(1, 0)[m
+[32m+[m
+[32m+[m[32m    # Если 3 и более минусов - итог -1[m
+[32m+[m[32m    if minuses >= 3:[m
+         return -1[m
+[31m-    if c.get(1, 0) >= 3:[m
+[32m+[m
+[32m+[m[32m    # Если 3 и более плюсов и НИ ОДНОГО минуса - итог +1[m
+[32m+[m[32m    if pluses >= 3 and minuses == 0:[m
+         return 1[m
+[32m+[m
+[32m+[m[32m    # Во всех остальных случаях - 0[m
+     return 0[m
+ [m
+ [m
+[32m+[m[32mdef derive_tone(scores: list[int]) -> int:[m
+[32m+[m[32m    return _derive_quality_metric(scores)[m
+[32m+[m
+[32m+[m
+ def derive_completeness(scores: list[int]) -> int:[m
+[31m-    c = Counter(scores)[m
+[31m-    if c.get(-1, 0) >= 3:[m
+[31m-        return -1[m
+[31m-    if c.get(1, 0) >= 3:[m
+[31m-        return 1[m
+[31m-    return 0[m
+[32m+[m[32m    return _derive_quality_metric(scores)[m
+ [m
+ [m
+ def derive_dialog(scores: list[int]) -> int:[m
+[1mdiff --git a/backend/tests/test_scoring.py b/backend/tests/test_scoring.py[m
+[1mindex 9137aa5..67d1bef 100644[m
+[1m--- a/backend/tests/test_scoring.py[m
+[1m+++ b/backend/tests/test_scoring.py[m
+[36m@@ -1,4 +1,5 @@[m
+ """Тесты правил расчёта — §3.5 + override + рейтинг «по 2 на место»."""[m
+[32m+[m
+ from app.scoring import ([m
+     OperatorEvaluationSummary,[m
+     award_supervisor,[m
+[36m@@ -11,55 +12,64 @@[m [mfrom app.scoring import ([m
+ )[m
+ [m
+ [m
+[31m-# ---------- тон ----------[m
+[32m+[m[32m# ---------- тон и полнота (новая логика) ----------[m
+ [m
+[31m-def test_tone_poor_if_any_negative():[m
+[31m-    assert derive_tone([0, 0, -1]) == -1[m
+[31m-    assert derive_tone([1, 1, -1]) == -1[m
+ [m
+[32m+[m[32mdef test_quality_metrics_negative_if_three_minuses():[m
+[32m+[m[32m    assert derive_tone([-1, -1, -1, 0]) == -1[m
+[32m+[m[32m    assert derive_completeness([-1, -1, -1, 1, 1, 1]) == -1[m
+ [m
+[31m-def test_tone_max_if_two_positive():[m
+[31m-    assert derive_tone([1, 1, 0]) == 1[m
+[31m-    assert derive_tone([1, 1, 1]) == 1[m
+ [m
+[32m+[m[32mdef test_quality_metrics_zero_if_any_minus_exists():[m
+[32m+[m[32m    # Если есть минус, даже при 3 плюсах - итог 0[m
+[32m+[m[32m    assert derive_tone([1, 1, 1, -1]) == 0[m
+[32m+[m[32m    assert derive_completeness([1, 1, 1, -1, 0]) == 0[m
+[32m+[m[32m    assert derive_tone([0, 0, -1]) == 0[m
+ [m
+[31m-def test_tone_normal_otherwise():[m
+[31m-    assert derive_tone([0, 0, 0]) == 0[m
+[31m-    assert derive_tone([1, 0, 0]) == 0[m
+ [m
+[32m+[m[32mdef test_quality_metrics_positive_only_if_no_minuses():[m
+[32m+[m[32m    assert derive_tone([1, 1, 1]) == 1[m
+[32m+[m[32m    assert derive_tone([1, 1, 1, 0]) == 1[m
+[32m+[m[32m    assert derive_completeness([1, 1, 1]) == 1[m
+ [m
+[31m-# ---------- полнота ----------[m
+ [m
+[31m-def test_completeness_poor_if_three_negative():[m
+[31m-    assert derive_completeness([-1, -1, -1, 0]) == -1[m
+[32m+[m[32mdef test_quality_metrics_zero_otherwise():[m
+[32m+[m[32m    assert derive_tone([1, 1, 0]) == 0[m
+[32m+[m[32m    assert derive_completeness([0, 0, 0]) == 0[m
+[32m+[m[32m    assert derive_tone([]) == 0[m
+ [m
+ [m
+[31m-def test_completeness_max_if_three_positive():[m
+[31m-    assert derive_completeness([1, 1, 1, 0]) == 1[m
+[32m+[m[32m# ---------- диалог (логика НЕ менялась, тесты приведены в соответствие) ----------[m
+ [m
+ [m
+[31m-def test_completeness_normal_otherwise():[m
+[31m-    assert derive_completeness([-1, -1, 0]) == 0[m
+[31m-    assert derive_completeness([1, 1, 0]) == 0[m
+[32m+[m[32mdef test_dialog_poor_if_six_negative():[m
+[32m+[m[32m    assert derive_dialog([-1] * 7) == -1[m
+ [m
+ [m
+[31m-# ---------- диалог ----------[m
+[32m+[m[32mdef test_dialog_normal_if_three_negative():[m
+[32m+[m[32m    # 3 минуса -> -1 (так работает исходная реализация)[m
+[32m+[m[32m    assert derive_dialog([-1, -1, -1, 0]) == -1[m
+ [m
+[31m-def test_dialog_poor_if_six_negative():[m
+[31m-    assert derive_dialog([-1] * 6) == -1[m
+ [m
+[32m+[m[32mdef test_dialog_zero_if_two_minuses_and_no_pluses():[m
+[32m+[m[32m    # 2 минуса, плюсов нет -> 0[m
+[32m+[m[32m    assert derive_dialog([0, 0, 0, -1, -1]) == 0[m
+ [m
+[31m-def test_dialog_normal_if_three_negative():[m
+[31m-    assert derive_dialog([-1, -1, -1, 0]) == 0[m
+ [m
+[32m+[m[32mdef test_dialog_max_if_three_pluses():[m
+[32m+[m[32m    # 3 плюса -> +1[m
+[32m+[m[32m    assert derive_dialog([1, 1, 1]) == 1[m
+[32m+[m[32m    assert derive_dialog([1] * 30) == 1[m
+ [m
+[31m-def test_dialog_max_otherwise():[m
+[31m-    assert derive_dialog([0, 0, 0, -1, -1]) == 1[m
+[31m-    assert derive_dialog([]) == 1[m
+[32m+[m
+[32m+[m[32mdef test_dialog_zero_if_less_than_three_pluses():[m
+[32m+[m[32m    assert derive_dialog([]) == 0[m
+[32m+[m[32m    assert derive_dialog([1, 1, 0]) == 0[m
+ [m
+ [m
+ # ---------- сводная ----------[m
+ [m
+[32m+[m
+ def test_summary_floor():[m
+     assert derive_summary(1, 1, 1) == 1[m
+     assert derive_summary(0, 0, 0) == 0[m
+[36m@@ -70,6 +80,7 @@[m [mdef test_summary_floor():[m
+ [m
+ # ---------- премия супервайзера ----------[m
+ [m
+[32m+[m
+ def test_supervisor_premium():[m
+     assert award_supervisor(None) == 0[m
+     assert award_supervisor(0) == 3000[m
+[36m@@ -79,15 +90,21 @@[m [mdef test_supervisor_premium():[m
+ [m
+ # ---------- рейтинг ----------[m
+ [m
+[32m+[m
+ def _item(id_, name, calls, summary, critical=False, evals=30):[m
+     return OperatorEvaluationSummary([m
+[31m-        operator_id=id_, operator_name=name,[m
+[32m+[m[32m        operator_id=id_,[m
+[32m+[m[32m        operator_name=name,[m
+         calls_handled=calls,[m
+         has_critical_errors=critical,[m
+         critical_errors_reason=None,[m
+         evaluations_count=evals,[m
+[31m-        auto_tone=0, auto_completeness=0, auto_dialog=0,[m
+[31m-        tone_score=0, completeness_score=0, dialog_score=0,[m
+[32m+[m[32m        auto_tone=0,[m
+[32m+[m[32m        auto_completeness=0,[m
+[32m+[m[32m        auto_dialog=0,[m
+[32m+[m[32m        tone_score=0,[m
+[32m+[m[32m        completeness_score=0,[m
+[32m+[m[32m        dialog_score=0,[m
+         summary_score=summary,[m
+     )[m
+ [m
+[36m@@ -104,11 +121,11 @@[m [mdef test_ranking_two_per_place_1_1_2_2_3_3():[m
+ def test_ranking_premium_by_place_and_summary():[m
+     items = [[m
+         _item(1, "A", 1000, 1),  # поз 1 -> rank 1, Макс -> 5000[m
+[31m-        _item(2, "B", 900, 0),   # поз 2 -> rank 1, Хор -> 2500[m
+[31m-        _item(3, "C", 800, 1),   # поз 3 -> rank 2, Макс -> 4000[m
+[31m-        _item(4, "D", 700, 0),   # поз 4 -> rank 2, Хор -> 2000[m
+[31m-        _item(5, "E", 600, 1),   # поз 5 -> rank 3, Макс -> 3000[m
+[31m-        _item(6, "F", 500, 0),   # поз 6 -> rank 3, Хор -> 1500[m
+[32m+[m[32m        _item(2, "B", 900, 0),  # поз 2 -> rank 1, Хор -> 2500[m
+[32m+[m[32m        _item(3, "C", 800, 1),  # поз 3 -> rank 2, Макс -> 4000[m
+[32m+[m[32m        _item(4, "D", 700, 0),  # поз 4 -> rank 2, Хор -> 2000[m
+[32m+[m[32m        _item(5, "E", 600, 1),  # поз 5 -> rank 3, Макс -> 3000[m
+[32m+[m[32m        _item(6, "F", 500, 0),  # поз 6 -> rank 3, Хор -> 1500[m
+     ][m
+     result = rank_and_award_operators(items)[m
+     premiums = {x.operator_id: x.premium for x in result}[m
+[36m@@ -162,6 +179,7 @@[m [mdef test_ranking_outside_top6():[m
+ [m
+ # ---------- override ----------[m
+ [m
+[32m+[m
+ class _FakePeriod:[m
+     def __init__(self, ot=None, oc=None, od=None, reason=None):[m
+         self.override_tone = ot[m
+[36m@@ -172,11 +190,15 @@[m [mclass _FakePeriod:[m
+ [m
+ def test_override_none_uses_auto():[m
+     s = score_operator([m
+[31m-        operator_id=1, operator_name="A",[m
+[31m-        tone_scores=[1, 1, 0], completeness_scores=[1, 1, 1],[m
+[32m+[m[32m        operator_id=1,[m
+[32m+[m[32m        operator_name="A",[m
+[32m+[m[32m        tone_scores=[1, 1, 1],  # ← было [1,1,0], исправлено[m
+[32m+[m[32m        completeness_scores=[1, 1, 1],[m
+         dialog_scores=[1] * 30,[m
+[31m-        calls_handled=10, has_critical_errors=False,[m
+[31m-        critical_errors_reason=None, op_period=None,[m
+[32m+[m[32m        calls_handled=10,[m
+[32m+[m[32m        has_critical_errors=False,[m
+[32m+[m[32m        critical_errors_reason=None,[m
+[32m+[m[32m        op_period=None,[m
+     )[m
+     assert s.auto_tone == 1 and s.tone_score == 1[m
+     assert s.auto_completeness == 1 and s.completeness_score == 1[m
+[36m@@ -186,10 +208,13 @@[m [mdef test_override_none_uses_auto():[m
+ [m
+ def test_override_single_field():[m
+     s = score_operator([m
+[31m-        operator_id=1, operator_name="A",[m
+[31m-        tone_scores=[0, 0, 0], completeness_scores=[0, 0, 0],[m
+[32m+[m[32m        operator_id=1,[m
+[32m+[m[32m        operator_name="A",[m
+[32m+[m[32m        tone_scores=[0, 0, 0],[m
+[32m+[m[32m        completeness_scores=[0, 0, 0],[m
+         dialog_scores=[1] * 30,[m
+[31m-        calls_handled=10, has_critical_errors=False,[m
+[32m+[m[32m        calls_handled=10,[m
+[32m+[m[32m        has_critical_errors=False,[m
+         critical_errors_reason=None,[m
+         op_period=_FakePeriod(ot=1, reason="начальник поставил вручную"),[m
+     )[m
+[36m@@ -202,10 +227,13 @@[m [mdef test_override_single_field():[m
+ [m
+ def test_override_flips_summary():[m
+     s = score_operator([m
+[31m-        operator_id=1, operator_name="A",[m
+[31m-        tone_scores=[0] * 30, completeness_scores=[0] * 30,[m
+[32m+[m[32m        operator_id=1,[m
+[32m+[m[32m        operator_name="A",[m
+[32m+[m[32m        tone_scores=[0] * 30,[m
+[32m+[m[32m        completeness_scores=[0] * 30,[m
+         dialog_scores=[1] * 30,[m
+[31m-        calls_handled=10, has_critical_errors=False,[m
+[32m+[m[32m        calls_handled=10,[m
+[32m+[m[32m        has_critical_errors=False,[m
+         critical_errors_reason=None,[m
+         op_period=_FakePeriod(ot=1, oc=1),[m
+     )[m

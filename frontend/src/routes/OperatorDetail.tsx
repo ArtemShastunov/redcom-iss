@@ -14,6 +14,7 @@ import { listPeriods, type Period } from "../api/periods";
 import { fetchPeriodScoring } from "../api/scoring";
 import { useMe } from "../lib/useMe";
 import { periodLabel, formatOperatorName } from "../lib/format";
+import { stripHtml } from "../lib/html";
 import EvaluationDetailsModal from "../components/EvaluationDetailsModal";
 import ScoreCell from "../components/ScoreCell";
 import StatusBadge from "../components/StatusBadge";
@@ -222,7 +223,10 @@ export default function OperatorDetail() {
                 </tr>
               </thead>
               <tbody>
-                {items.map((ev) => (
+                {items.map((ev) => {
+                  const questionText = stripHtml(ev.question);
+                  const commentText = stripHtml(ev.comment);
+                  return (
                   <tr
                     key={ev.id}
                     onClick={() => setSelected(ev)}
@@ -245,10 +249,18 @@ export default function OperatorDetail() {
                       <ScoreCell value={ev.dialog_1c} />
                     </td>
                     <td className="px-3 py-2 text-slate-700">
-                      {ev.question ?? "—"}
-                      {ev.comment && (
-                        <div className="text-xs text-slate-500 mt-1">
-                          {ev.comment}
+                      <div
+                        className="line-clamp-2 max-w-[20rem]"
+                        title={questionText || undefined}
+                      >
+                        {questionText || "—"}
+                      </div>
+                      {commentText && (
+                        <div
+                          className="text-xs text-slate-500 mt-1 line-clamp-1 max-w-[20rem]"
+                          title={commentText}
+                        >
+                          {commentText}
                         </div>
                       )}
                     </td>
@@ -281,7 +293,8 @@ export default function OperatorDetail() {
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
                 {items.length === 0 && (
                   <tr>
                     <td

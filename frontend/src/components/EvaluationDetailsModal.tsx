@@ -2,9 +2,25 @@ import type { Evaluation } from "../api/evaluations";
 import Modal from "./Modal";
 import ScoreCell from "./ScoreCell";
 
+const HTML_TAG_RE = /^<[a-zA-Z][^>]*>/;
+
 function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  return d.toLocaleDateString("ru-RU");
+  return new Date(iso).toLocaleDateString("ru-RU");
+}
+
+function RichValue({ value }: { value: string | null }) {
+  if (!value || !value.trim()) {
+    return <span className="text-slate-400">—</span>;
+  }
+  if (HTML_TAG_RE.test(value.trimStart())) {
+    return (
+      <div
+        className="text-sm [&_p]:m-0"
+        dangerouslySetInnerHTML={{ __html: value }}
+      />
+    );
+  }
+  return <div className="text-sm whitespace-pre-wrap">{value}</div>;
 }
 
 export default function EvaluationDetailsModal({
@@ -89,13 +105,7 @@ export default function EvaluationDetailsModal({
           {rows.map(([label, value]) => (
             <div key={label}>
               <div className="text-slate-500 text-xs mb-1">{label}</div>
-              <div className="text-sm whitespace-pre-wrap">
-                {value && value.trim() ? (
-                  value
-                ) : (
-                  <span className="text-slate-400">—</span>
-                )}
-              </div>
+              <RichValue value={value} />
             </div>
           ))}
         </div>

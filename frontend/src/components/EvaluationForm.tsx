@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import Modal from "./Modal";
+import RichTextArea from "./RichTextArea";
 import type { Evaluation, EvaluationIn } from "../api/evaluations";
 
 interface SupervisorOption {
@@ -9,7 +10,6 @@ interface SupervisorOption {
 
 function toDateInput(iso: string | null | undefined): string {
   if (!iso) return "";
-  // "2026-09-03T00:00:00" -> "2026-09-03"
   return iso.slice(0, 10);
 }
 
@@ -188,55 +188,34 @@ export default function EvaluationForm({
           <ScoreSelect value={dialog1c} onChange={setDialog1c} label="Диалог в 1С" />
         </div>
 
-        <label className="block text-sm">
+        <div className="text-sm">
           <span className="text-slate-600">Вопрос клиента</span>
-          <textarea
-            rows={2}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"
-          />
-        </label>
+          <RichTextArea value={question} onChange={setQuestion} minHeight="3rem" />
+        </div>
 
-        <label className="block text-sm">
+        <div className="text-sm">
           <span className="text-slate-600">Что было</span>
-          <textarea
-            rows={3}
-            value={whatWas}
-            onChange={(e) => setWhatWas(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"
-          />
-        </label>
+          <RichTextArea value={whatWas} onChange={setWhatWas} minHeight="4.5rem" />
+        </div>
 
-        <label className="block text-sm">
+        <div className="text-sm">
           <span className="text-slate-600">Как надо было</span>
-          <textarea
-            rows={3}
+          <RichTextArea
             value={howShouldBe}
-            onChange={(e) => setHowShouldBe(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"
+            onChange={setHowShouldBe}
+            minHeight="4.5rem"
           />
-        </label>
+        </div>
 
-        <label className="block text-sm">
+        <div className="text-sm">
           <span className="text-slate-600">На что повлияло</span>
-          <textarea
-            rows={2}
-            value={impact}
-            onChange={(e) => setImpact(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"
-          />
-        </label>
+          <RichTextArea value={impact} onChange={setImpact} minHeight="3rem" />
+        </div>
 
-        <label className="block text-sm">
+        <div className="text-sm">
           <span className="text-slate-600">Дополнительные комментарии</span>
-          <textarea
-            rows={2}
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-300 px-2 py-1.5"
-          />
-        </label>
+          <RichTextArea value={comment} onChange={setComment} minHeight="3rem" />
+        </div>
       </form>
     </Modal>
   );

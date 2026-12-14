@@ -1,14 +1,5 @@
-"""Экспорт ведомости оценок звонков ИСС в Excel.
+"""Экспорт ведомости оценок звонков ИСС в Excel."""
 
-Формат повторяет «Совместные итоги_<Месяц>.xlsx»:
-
-  * лист на каждого оператора: A1 = заголовок колонок, A2 = ФИО оператора,
-    B2 = первый супервайзер, далее 15 звонков первого супервайзера,
-    строка с именем второго супервайзера, 15 звонков второго,
-    строка «Итого» с Excel-формулами (INT(AVERAGE));
-  * лист «Статистика» — сводка с премиями;
-  * лист «Детализация» — авторасчёт, override, место, премия.
-"""
 from __future__ import annotations
 
 from io import BytesIO
@@ -21,9 +12,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..models import (
-    Evaluation, Operator, OperatorPeriod, Period,
-    SupervisorPeriod, User, UserRole,
+    Evaluation,
+    Operator,
+    OperatorPeriod,
+    Period,
+    SupervisorPeriod,
+    User,
+    UserRole,
 )
+from ..sanitize import strip_html
 from ..scoring import (
     award_supervisor,
     rank_and_award_operators,
@@ -31,17 +28,24 @@ from ..scoring import (
 )
 
 HEADERS = [
-    "ФИО", "", "Номер телефона", "Дата звонка",
-    "Тон разговора", "Полнота ответа", "Диалог в 1С",
-    "Номер договора", "Вопрос клиента", "Что было",
-    "Как надо было", "На что повлияло", "Дополнительные комментарии",
+    "ФИО",
+    "",
+    "Номер телефона",
+    "Дата звонка",
+    "Тон разговора",
+    "Полнота ответа",
+    "Диалог в 1С",
+    "Номер договора",
+    "Вопрос клиента",
+    "Что было",
+    "Как надо было",
+    "На что повлияло",
+    "Дополнительные комментарии",
 ]
 
 HEADER_FILL = PatternFill("solid", fgColor="DDEBF7")
 BOLD = Font(bold=True)
 
-
-# ---------- примитивы ----------
 
 def _write_row(ws, row: int, values: list) -> None:
     for col, v in enumerate(values, start=1):
@@ -57,11 +61,19 @@ def _style_header_row(ws, row: int, n_cols: int) -> None:
 
 def _eval_to_row(e: Evaluation) -> list:
     return [
-        None, None,
-        e.phone, e.call_date,
-        e.tone, e.completeness, e.dialog_1c,
+        None,
+        None,
+        e.phone,
+        e.call_date,
+        e.tone,
+        e.completeness,
+        e.dialog_1c,
         e.contract_number,
-        e.question, e.what_was, e.how_should_be, e.impact, e.comment,
+        strip_html(e.question),
+        strip_html(e.what_was),
+        strip_html(e.how_should_be),
+        strip_html(e.impact),
+        strip_html(e.comment),
     ]
 
 
@@ -109,33 +121,70 @@ def _write_statistics_sheet(
     supervisors_rows: list[dict],
     total_premium: int,
 ) -> None:
-    _write_row(ws, 1, [month_label, "Тон", "", "", "Полнота ответа", "", "",
-                       "1С и письма", "", "Общий итог", ""])
-    _write_row(ws, 2, ["", "-", "+", "Оц.", "-", "+", "Оц.",
-                       "-", "Оц.", "Оц.", "Сумма премии"])
+    _write_row(
+        ws,
+        1,
+        [
+            month_label,
+            "Тон",
+            "",
+            "",
+            "Полнота ответа",
+            "",
+            "",
+            "1С и письма",
+            "",
+            "Общий итог",
+            "",
+        ],
+    )
+    _write_row(
+        ws, 2, ["", "-", "+", "Оц.", "-", "+", "Оц.", "-", "Оц.", "Оц.", "Сумма премии"]
+    )
     _style_header_row(ws, 2, 11)
 
     row = 3
     for op in operators_summary:
-        _write_row(ws, row, [
-            op.operator_name,
-            None, None, op.summary_score,
-            None, None, op.summary_score,
-            None, op.summary_score,
-            op.summary_score, op.premium,
-        ])
+        _write_row(
+            ws,
+            row,
+            [
+                op.operator_name,
+                None,
+                None,
+                op.summary_score,
+                None,
+                None,
+                op.summary_score,
+                None,
+                op.summary_score,
+                op.summary_score,
+                op.premium,
+            ],
+        )
         row += 1
 
     row += 1
     ws.cell(row=row, column=1, value="Супервайзеры").font = BOLD
     row += 1
     for s in supervisors_rows:
-        _write_row(ws, row, [
-            s["name"],
-            None, None, s["norm"],
-            None, None, None, None, None, None,
-            s["premium"],
-        ])
+        _write_row(
+            ws,
+            row,
+            [
+                s["name"],
+                None,
+                None,
+                s["norm"],
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                s["premium"],
+            ],
+        )
         row += 1
 
     row += 1
@@ -149,29 +198,46 @@ def _write_statistics_sheet(
 
 def _write_details_sheet(ws, operators_summary: list) -> None:
     headers = [
-        "Оператор", "Звонков", "Оценок",
-        "Авто: тон", "Авто: полнота", "Авто: диалог",
-        "Итог: тон", "Итог: полнота", "Итог: диалог",
-        "Сводная", "Override: причина",
-        "Место", "Премия", "Исключён",
+        "Оператор",
+        "Звонков",
+        "Оценок",
+        "Авто: тон",
+        "Авто: полнота",
+        "Авто: диалог",
+        "Итог: тон",
+        "Итог: полнота",
+        "Итог: диалог",
+        "Сводная",
+        "Override: причина",
+        "Место",
+        "Премия",
+        "Исключён",
     ]
     _write_row(ws, 1, headers)
     _style_header_row(ws, 1, len(headers))
 
     row = 2
     for op in operators_summary:
-        _write_row(ws, row, [
-            op.operator_name,
-            op.calls_handled,
-            op.evaluations_count,
-            op.auto_tone, op.auto_completeness, op.auto_dialog,
-            op.tone_score, op.completeness_score, op.dialog_score,
-            op.summary_score,
-            op.override_reason,
-            op.rank,
-            op.premium,
-            op.excluded_reason,
-        ])
+        _write_row(
+            ws,
+            row,
+            [
+                op.operator_name,
+                op.calls_handled,
+                op.evaluations_count,
+                op.auto_tone,
+                op.auto_completeness,
+                op.auto_dialog,
+                op.tone_score,
+                op.completeness_score,
+                op.dialog_score,
+                op.summary_score,
+                op.override_reason,
+                op.rank,
+                op.premium,
+                op.excluded_reason,
+            ],
+        )
         row += 1
 
     widths = [22, 8, 8, 10, 12, 12, 10, 12, 12, 8, 30, 6, 8, 20]
@@ -181,13 +247,15 @@ def _write_details_sheet(ws, operators_summary: list) -> None:
 
 # ---------- публичное API ----------
 
+
 def build_iss_xlsx_bytes(db: Session, period: Period, month_label: str) -> bytes:
-    """Возвращает xlsx-файл в памяти. Ничего не пишет на диск."""
-    evals = list(db.scalars(
-        select(Evaluation)
-        .where(Evaluation.period_id == period.id)
-        .order_by(Evaluation.operator_id, Evaluation.call_date, Evaluation.id)
-    ))
+    evals = list(
+        db.scalars(
+            select(Evaluation)
+            .where(Evaluation.period_id == period.id)
+            .order_by(Evaluation.operator_id, Evaluation.call_date, Evaluation.id)
+        )
+    )
     by_op: dict[int, list[Evaluation]] = {}
     for e in evals:
         by_op.setdefault(e.operator_id, []).append(e)
@@ -202,9 +270,11 @@ def build_iss_xlsx_bytes(db: Session, period: Period, month_label: str) -> bytes
         )
     }
 
-    supervisors = list(db.scalars(
-        select(User).where(User.role == UserRole.SUPERVISOR).order_by(User.id)
-    ))
+    supervisors = list(
+        db.scalars(
+            select(User).where(User.role == UserRole.SUPERVISOR).order_by(User.id)
+        )
+    )
     supervisors_order = [s.full_name for s in supervisors]
 
     summaries = []
@@ -216,16 +286,23 @@ def build_iss_xlsx_bytes(db: Session, period: Period, month_label: str) -> bytes
         calls = op_period.calls_handled if op_period else 0
         if calls == 0:
             calls = len(evs)
-        summaries.append(score_operator(
-            operator_id=op.id, operator_name=op.full_name,
-            tone_scores=[e.tone for e in evs],
-            completeness_scores=[e.completeness for e in evs],
-            dialog_scores=[e.dialog_1c for e in evs],
-            calls_handled=calls,
-            has_critical_errors=op_period.has_critical_errors if op_period else False,
-            critical_errors_reason=op_period.critical_errors_reason if op_period else None,
-            op_period=op_period,
-        ))
+        summaries.append(
+            score_operator(
+                operator_id=op.id,
+                operator_name=op.full_name,
+                tone_scores=[e.tone for e in evs],
+                completeness_scores=[e.completeness for e in evs],
+                dialog_scores=[e.dialog_1c for e in evs],
+                calls_handled=calls,
+                has_critical_errors=op_period.has_critical_errors
+                if op_period
+                else False,
+                critical_errors_reason=op_period.critical_errors_reason
+                if op_period
+                else None,
+                op_period=op_period,
+            )
+        )
     summaries = rank_and_award_operators(summaries)
 
     sup_periods = {
@@ -238,13 +315,17 @@ def build_iss_xlsx_bytes(db: Session, period: Period, month_label: str) -> bytes
     for s in supervisors:
         sp = sup_periods.get(s.id)
         norm = sp.norm_score if sp else None
-        sup_rows.append({
-            "name": s.full_name,
-            "norm": norm,
-            "premium": award_supervisor(norm),
-        })
+        sup_rows.append(
+            {
+                "name": s.full_name,
+                "norm": norm,
+                "premium": award_supervisor(norm),
+            }
+        )
 
-    total_premium = sum(o.premium for o in summaries) + sum(r["premium"] for r in sup_rows)
+    total_premium = sum(o.premium for o in summaries) + sum(
+        r["premium"] for r in sup_rows
+    )
 
     wb = Workbook()
 
